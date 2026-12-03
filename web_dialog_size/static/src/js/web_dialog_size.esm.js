@@ -2,6 +2,7 @@ import { proxy } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
 import { Dialog } from "@web/core/dialog/dialog";
 import { SelectCreateDialog } from "@web/views/view_dialogs/select_create_dialog";
+import { ActionDialog } from "@web/webclient/actions/action_dialog";
 import { patch } from "@web/core/utils/patch";
 import { useService } from "@web/core/utils/hooks";
 
@@ -43,8 +44,26 @@ export function syncServerDefault(storage, serverMaximize) {
     return null;
 }
 
-function triggerWindowResize() {
-    requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+/**
+ * Resizing a list column by hand fixes the width of the table and its parent in
+ * pixels, so the list no longer follows the dialog width. Unset them to let the
+ * list fit its columns to the new dialog size.
+ *
+ * A window resize event would do it too, but it also closes every component
+ * listening to it, such as the analytic distribution widget, and with it the
+ * "Search More..." dialog it opened.
+ *
+ * @param {HTMLElement} [el] element inside the dialog
+ */
+function resetListColumnWidths(el) {
+    const dialog = el?.closest(".modal-content");
+    if (!dialog) {
+        return;
+    }
+    for (const table of dialog.querySelectorAll(".o_list_table")) {
+        table.style.width = "";
+        table.parentElement.style.width = "";
+    }
 }
 
 /**
@@ -61,11 +80,11 @@ function loadMaximized() {
     state.maximized = browser.localStorage.getItem(STORAGE_KEY_VALUE) === "true";
 }
 
-function toggleMaximized() {
+function toggleMaximized(ev) {
+    resetListColumnWidths(ev?.currentTarget);
     const maximized = !state.maximized;
     state.maximized = maximized;
     browser.localStorage.setItem(STORAGE_KEY_VALUE, String(maximized));
-    triggerWindowResize();
 }
 
 // One RPC per page load is enough: the result is persisted in the storage.
@@ -108,8 +127,8 @@ patch(Dialog.prototype, {
         return state.maximized;
     },
 
-    wdsToggleMaximize() {
-        toggleMaximized();
+    wdsToggleMaximize(ev) {
+        toggleMaximized(ev);
     },
 });
 
@@ -120,7 +139,17 @@ patch(SelectCreateDialog.prototype, {
         return state.maximized;
     },
 
-    wdsToggleMaximize() {
-        toggleMaximized();
+    wdsToggleMaximize(ev) {
+        toggleMaximized(ev);
+    },
+});
+
+patch(ActionDialog.prototype, {
+    setup() {
+        super.setup(...arguments);
+        // Core (mail) adds its own expand button to some action dialogs, with its
+        // own state. This module already provides one for every dialog, so hide it.
+        // Defined on the instance so it wins whatever the patch order is.
+        Object.defineProperty(this, "canExpand", { get: () => false });
     },
 });
