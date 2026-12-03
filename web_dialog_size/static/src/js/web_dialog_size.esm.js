@@ -1,9 +1,8 @@
-import {Component, onWillRender, onWillUpdateProps, useState} from "@odoo/owl";
+import {Component, onWillRender, onWillUpdateProps, status, useState} from "@odoo/owl";
 import {ActionDialog} from "@web/webclient/actions/action_dialog";
 import {Dialog} from "@web/core/dialog/dialog";
 import {SelectCreateDialog} from "@web/views/view_dialogs/select_create_dialog";
 import {patch} from "@web/core/utils/patch";
-import {useService} from "@web/core/utils/hooks";
 import {browser} from "@web/core/browser/browser";
 
 /**
@@ -27,6 +26,24 @@ function resetListColumnWidths(el) {
         table.parentElement.style.width = "";
     }
 }
+
+// Dialogs open all the time: the setting is read once per session (per env),
+// not once per dialog.
+const configByOrm = new WeakMap();
+function getDialogSizeConfig(env) {
+    const orm = env.services.orm;
+    if (!configByOrm.has(orm)) {
+        configByOrm.set(
+            orm,
+            orm.call("ir.config_parameter", "get_web_dialog_size_config")
+        );
+    }
+    return configByOrm.get(orm);
+}
+
+// Confirmations and alerts stay small: the remembered or default maximized
+// state is for dialogs with content, the button still maximizes any dialog.
+const SMALL_SIZES = ["sm", "md"];
 
 export class ExpandButton extends Component {
     setup() {
@@ -79,14 +96,17 @@ patch(Dialog.prototype, {
             "odoo.web_dialog_size.last_server_value"
         );
 
-        if (storedValue === "true") {
+        const followsDefault = !SMALL_SIZES.includes(this.props.size);
+        if (storedValue === "true" && followsDefault) {
             this._forcedSize = "dialog_full_screen";
             this.props.size = "dialog_full_screen";
         }
 
-        const orm = useService("orm");
-        orm.call("ir.config_parameter", "get_web_dialog_size_config")
+        getDialogSizeConfig(this.env)
             .then((r) => {
+                if (status(this) === "destroyed") {
+                    return;
+                }
                 const serverValue = String(Boolean(r.default_maximize));
                 if (serverValue !== lastServerValue) {
                     browser.localStorage.setItem(
@@ -100,7 +120,9 @@ patch(Dialog.prototype, {
                             serverValue
                         );
                         if (serverValue === "true") {
-                            this.setSize("dialog_full_screen");
+                            if (followsDefault) {
+                                this.setSize("dialog_full_screen");
+                            }
                         } else if (this._forcedSize === "dialog_full_screen") {
                             this.setSize(this.originalSize || Dialog.defaultProps.size);
                         }
@@ -164,9 +186,11 @@ patch(SelectCreateDialog.prototype, {
             this.props.size = "dialog_full_screen";
         }
 
-        const orm = useService("orm");
-        orm.call("ir.config_parameter", "get_web_dialog_size_config")
+        getDialogSizeConfig(this.env)
             .then((r) => {
+                if (status(this) === "destroyed") {
+                    return;
+                }
                 const serverValue = String(Boolean(r.default_maximize));
                 if (serverValue !== lastServerValue) {
                     browser.localStorage.setItem(

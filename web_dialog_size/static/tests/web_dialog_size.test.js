@@ -129,3 +129,37 @@ test("the toggle is available in SelectCreateDialog (own header slot)", async ()
     await contains(".o_dialog .dialog_button_extend").click();
     expect(".o_dialog .modal-dialog").toHaveClass(`modal-${MAXIMIZED_SIZE}`);
 });
+
+test("a remembered maximized state leaves confirmation and alert dialogs small", async () => {
+    browser.localStorage.setItem(STORAGE_KEY_VALUE, "true");
+    await mountDialog("md");
+    expect(".o_dialog .modal-dialog").toHaveClass("modal-md");
+    // ... but they can still be maximized by hand
+    await contains(".dialog_button_extend").click();
+    expect(".o_dialog .modal-dialog").toHaveClass(`modal-${MAXIMIZED_SIZE}`);
+});
+
+test("the server default leaves small dialogs small", async () => {
+    serverDefaultMaximize = true;
+    await mountDialog("sm");
+    expect(".o_dialog .modal-dialog").toHaveClass("modal-sm");
+    expect(browser.localStorage.getItem(STORAGE_KEY_VALUE)).toBe("true");
+});
+
+test("the configuration is read once, not for every dialog", async () => {
+    onRpc("ir.config_parameter", "get_web_dialog_size_config", () => {
+        expect.step("config");
+        return { default_maximize: false };
+    });
+    class Parent extends Component {
+        static components = { Dialog };
+        static template = xml`
+            <Dialog title="'First'">Hello!</Dialog>
+            <Dialog title="'Second'">Hello again!</Dialog>
+        `;
+    }
+    await makeDialogMockEnv();
+    await mountWithCleanup(Parent);
+    await animationFrame();
+    expect.verifySteps(["config"]);
+});
