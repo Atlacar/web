@@ -80,12 +80,19 @@ function loadMaximized() {
     state.maximized = browser.localStorage.getItem(STORAGE_KEY_VALUE) === "true";
 }
 
-function toggleMaximized(ev) {
+function setMaximized(ev, maximized) {
     resetListColumnWidths(ev?.currentTarget);
-    const maximized = !state.maximized;
     state.maximized = maximized;
     browser.localStorage.setItem(STORAGE_KEY_VALUE, String(maximized));
 }
+
+function toggleMaximized(ev) {
+    setMaximized(ev, !state.maximized);
+}
+
+// Confirmations and alerts stay small: the remembered or default maximized
+// state is for dialogs with content; the button still maximizes any dialog.
+const SMALL_SIZES = ["sm", "md"];
 
 // One RPC per page load is enough: the result is persisted in the storage.
 let serverConfigPromise = null;
@@ -113,22 +120,28 @@ function syncWithServerConfig(orm) {
 patch(Dialog.prototype, {
     setup() {
         super.setup(...arguments);
+        // A small dialog follows the shared state only once its own button was used.
+        this.wdsHandToggled = proxy({ value: false });
         loadMaximized();
         syncWithServerConfig(useService("orm"));
     },
 
     /** Effective size: the maximized state wins over the size given by the caller. */
     get size() {
-        return state.maximized ? MAXIMIZED_SIZE : super.size;
+        const size = super.size;
+        const followsState = this.wdsHandToggled?.value || !SMALL_SIZES.includes(size);
+        return state.maximized && followsState ? MAXIMIZED_SIZE : size;
     },
 
     // Members used by the header template extension (web_dialog_header.xml)
     get wdsMaximized() {
-        return state.maximized;
+        return this.size === MAXIMIZED_SIZE;
     },
 
     wdsToggleMaximize(ev) {
-        toggleMaximized(ev);
+        const maximized = !this.wdsMaximized;
+        this.wdsHandToggled.value = true;
+        setMaximized(ev, maximized);
     },
 });
 

@@ -1,4 +1,4 @@
-import { animationFrame, beforeEach, expect, test } from "@odoo/hoot";
+import { animationFrame, beforeEach, describe, expect, test } from "@odoo/hoot";
 import { Component, xml } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
 import {
@@ -35,17 +35,23 @@ class Partner extends models.Model {
     };
 }
 
+// Small screens open dialogs full screen, with a header that has no room for the toggle.
+describe.current.tags("desktop");
+
 defineWebModels();
 defineModels([Partner]);
 
 let serverDefaultMaximize = false;
+let configCalls = 0;
 
 beforeEach(() => {
     serverDefaultMaximize = false;
+    configCalls = 0;
     resetServerConfigCache();
-    onRpc("ir.config_parameter", "get_web_dialog_size_config", () => ({
-        default_maximize: serverDefaultMaximize,
-    }));
+    onRpc("ir.config_parameter", "get_web_dialog_size_config", () => {
+        configCalls++;
+        return { default_maximize: serverDefaultMaximize };
+    });
 });
 
 async function mountDialog(size) {
@@ -150,4 +156,38 @@ test("the toggle is available in SelectCreateDialog (own header slot)", async ()
     expect(".o_dialog .dialog_button_extend").toHaveCount(1);
     await contains(".o_dialog .dialog_button_extend").click();
     expect(".o_dialog .modal-dialog").toHaveClass(`modal-${MAXIMIZED_SIZE}`);
+});
+
+test("a remembered maximized state leaves confirmation and alert dialogs small", async () => {
+    browser.localStorage.setItem(STORAGE_KEY_VALUE, "true");
+    await mountDialog("md");
+    expect(".o_dialog .modal-dialog").toHaveClass("modal-md");
+    expect(".dialog_button_extend").toHaveCount(1);
+    // ... but they can still be maximized by hand
+    await contains(".dialog_button_extend").click();
+    expect(".o_dialog .modal-dialog").toHaveClass(`modal-${MAXIMIZED_SIZE}`);
+    await contains(".dialog_button_restore").click();
+    expect(".o_dialog .modal-dialog").toHaveClass("modal-md");
+    expect(browser.localStorage.getItem(STORAGE_KEY_VALUE)).toBe("false");
+});
+
+test("the server default leaves small dialogs small", async () => {
+    serverDefaultMaximize = true;
+    await mountDialog("sm");
+    expect(".o_dialog .modal-dialog").toHaveClass("modal-sm");
+    expect(browser.localStorage.getItem(STORAGE_KEY_VALUE)).toBe("true");
+});
+
+test("the configuration is read once, not for every dialog", async () => {
+    class Parent extends Component {
+        static components = { Dialog };
+        static template = xml`
+            <Dialog title="'First'">Hello!</Dialog>
+            <Dialog title="'Second'">Hello again!</Dialog>
+        `;
+    }
+    assignDialogTestEnv();
+    await mountWithCleanup(Parent);
+    await animationFrame();
+    expect(configCalls).toBe(1);
 });
