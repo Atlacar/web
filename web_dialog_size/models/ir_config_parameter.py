@@ -9,9 +9,6 @@ class IrConfigParameter(models.Model):
 
     @api.model
     def get_web_dialog_size_config(self):
-        # Odoo 20 replaced get_param() by typed getters (get_bool, get_str, ...).
         return {
-            "default_maximize": self.sudo().get_bool(
-                "web_dialog_size.default_maximize", False
-            )
+            "default_maximize": self.sudo().get_bool("web_dialog_size.default_maximize")
         }

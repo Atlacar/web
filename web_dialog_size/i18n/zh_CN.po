@@ -17,12 +17,8 @@ msgstr ""
 #. module: web_dialog_size
 #: model:ir.module.module,summary:base.module_web_dialog_size
 msgid ""
-"\n"
-"        A module that lets the user expand a\n"
-"        dialog box to the full screen width."
-msgstr ""
-"\n"
-"        允许用户将对话框展开至全屏宽度的模块。"
+"A module that lets the user expand a dialog box to the full screen width."
+msgstr "允许用户将对话框展开至全屏宽度的模块。"
 
 #. module: web_dialog_size
 #: model:ir.model.fields,field_description:web_dialog_size.field_ir_config_parameter__display_name
@@ -33,6 +29,18 @@ msgstr "显示名称"
 #: model:ir.model.fields,field_description:web_dialog_size.field_ir_config_parameter__id
 msgid "ID"
 msgstr "ID"
+
+#. module: web_dialog_size
+#. odoo-javascript
+#: code:addons/web_dialog_size/static/src/xml/ExpandButton.xml:0
+msgid "Maximize"
+msgstr "最大化"
+
+#. module: web_dialog_size
+#. odoo-javascript
+#: code:addons/web_dialog_size/static/src/xml/ExpandButton.xml:0
+msgid "Restore"
+msgstr "还原"
 
 #. module: web_dialog_size
 #: model:ir.model,name:web_dialog_size.model_ir_config_parameter
